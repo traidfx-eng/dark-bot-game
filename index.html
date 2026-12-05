@@ -41,7 +41,10 @@ h1{font-size:22px;margin-bottom:8px;text-align:center}
 <script>
 const tg=window.Telegram.WebApp;tg.ready();tg.expand();tg.setHeaderColor('#1a1a2e');
 function go(page){window.location.href=page;}
-function startQuiz(){tg.sendData(JSON.stringify({action:'start_quiz'}));tg.close();}
+function startQuiz(){
+  tg.sendData(JSON.stringify({action:'start_quiz'}));
+  setTimeout(()=>tg.close(), 300);
+}
 </script>
 </body>
 </html>
