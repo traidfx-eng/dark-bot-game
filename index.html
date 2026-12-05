@@ -32,10 +32,16 @@ h1{font-size:22px;margin-bottom:8px;text-align:center}
 <div class="name">Тетрис</div>
 <div class="desc">Классика. Собирай линии, набирай очки</div>
 </div>
+<div class="game" onclick="startQuiz()">
+<div class="icon">🎯</div>
+<div class="name">Квиз</div>
+<div class="desc">Проверь знания психологии влияния</div>
+</div>
 </div>
 <script>
 const tg=window.Telegram.WebApp;tg.ready();tg.expand();tg.setHeaderColor('#1a1a2e');
 function go(page){window.location.href=page;}
+function startQuiz(){tg.sendData(JSON.stringify({action:'start_quiz'}));tg.close();}
 </script>
 </body>
 </html>
