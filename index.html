@@ -31,33 +31,32 @@ const canvas=document.getElementById('gameCanvas'),ctx=canvas.getContext('2d'),h
 const tg=window.Telegram.WebApp;tg.ready();tg.expand();tg.setHeaderColor('#1a1a2e');
 
 const LEVELS=[
-{name:'Офис',bg:['#d8c9a3','#b09a6a'],speed:1.6,
+{name:'Офис',bg:['#d8c9a3','#b09a6a'],
  platforms:[{x:0,y:550,w:400,h:50},{x:80,y:450,w:110,h:18},{x:250,y:360,w:110,h:18},{x:40,y:270,w:110,h:18},{x:210,y:180,w:120,h:18},{x:60,y:100,w:90,h:18}],
  enemies:[{x:120,y:420,w:30,h:30,t:'Газлайт',vx:1.6},{x:280,y:330,w:30,h:30,t:'Нарцисс',vx:-1.6},{x:90,y:240,w:30,h:30,t:'Токсик',vx:1.2}],
  coins:[{x:120,y:410},{x:290,y:320},{x:80,y:230},{x:250,y:140},{x:95,y:60}]},
-{name:'Семейный ужин',bg:['#3a1f2b','#6b2d3f'],speed:2.2,
+{name:'Семейный ужин',bg:['#3a1f2b','#6b2d3f'],
  platforms:[{x:0,y:550,w:400,h:50},{x:30,y:460,w:90,h:16},{x:170,y:400,w:90,h:16},{x:300,y:340,w:80,h:16},{x:120,y:270,w:90,h:16},{x:260,y:190,w:90,h:16},{x:60,y:120,w:80,h:16},{x:200,y:70,w:80,h:16}],
  enemies:[{x:60,y:428,w:28,h:28,t:'Тёща',vx:2.2},{x:200,y:370,w:28,h:28,t:'Долг',vx:-2.2},{x:320,y:310,w:28,h:28,t:'Вина',vx:1.8},{x:150,y:240,w:28,h:28,t:'Сравнение',vx:-2},{x:290,y:160,w:28,h:28,t:'Молчание',vx:2.4}],
  coins:[{x:65,y:425},{x:205,y:365},{x:330,y:305},{x:155,y:235},{x:295,y:155},{x:90,y:85},{x:230,y:35}]},
-{name:'Соцсети-ловушка',bg:['#2b1b4d','#5a2d82'],speed:3,
+{name:'Соцсети-ловушка',bg:['#2b1b4d','#5a2d82'],
  platforms:[{x:0,y:550,w:400,h:50},{x:250,y:480,w:80,h:14},{x:100,y:420,w:80,h:14},{x:250,y:350,w:80,h:14},{x:100,y:280,w:80,h:14},{x:250,y:210,w:80,h:14},{x:100,y:140,w:80,h:14},{x:250,y:80,w:80,h:14},{x:120,y:30,w:80,h:14}],
  enemies:[{x:270,y:450,w:26,h:26,t:'FOMO',vx:3},{x:120,y:390,w:26,h:26,t:'Лайки',vx:-3},{x:270,y:320,w:26,h:26,t:'Спам',vx:2.6},{x:120,y:250,w:26,h:26,t:'Тролль',vx:-2.8},{x:270,y:180,w:26,h:26,t:'Реклама',vx:3.2},{x:120,y:110,w:26,h:26,t:'Спам',vx:-2.6},{x:270,y:50,w:26,h:26,t:'Фишинг',vx:3}],
  coins:[{x:280,y:445},{x:130,y:385},{x:280,y:315},{x:130,y:245},{x:280,y:175},{x:130,y:105},{x:280,y:45},{x:150,y:-5},{x:200,y:520}]}
 ];
 
 let level=0,totalScore=0,score=0,gameOver=false,won=false,coinsLeft=0;
-const player={x:50,y:480,w:40,h:40,vx:0,vy:0,speed:5,jump:-13,grav:0.6,ground:false};
+const player={x:50,y:510,w:40,h:40,vx:0,vy:0,speed:5,jump:-13,grav:0.6,ground:false};
 let platforms=[],enemies=[],coins=[];
 const keys={left:false,right:false,jump:false};
 
 function loadLevel(n){
  level=n;const L=LEVELS[n];
  platforms=L.platforms.map(p=>({x:p.x,y:p.y,width:p.w,height:p.h}));
- enemies=L.enemies.map(e=>({x:e.x,y:e.y,width:e.w,height:e.h,type:e.t,vx:e.vx*L.speed/ (LEVELS[n].speed||1) *0+ e.vx}));
  enemies=L.enemies.map(e=>({x:e.x,y:e.y,width:e.w,height:e.h,type:e.t,vx:e.vx}));
  coins=L.coins.map(c=>({x:c.x,y:c.y,width:20,height:20,collected:false}));
  coinsLeft=coins.length;score=0;gameOver=false;won=false;
- player.x=50;player.y=480;player.vx=0;player.vy=0;
+ player.x=50;player.y=510;player.vx=0;player.vy=0;player.ground=false;
 }
 
 function bind(id,k){const el=document.getElementById(id);el.addEventListener('touchstart',e=>{e.preventDefault();keys[k]=true});el.addEventListener('touchend',e=>{e.preventDefault();keys[k]=false})}
@@ -85,7 +84,13 @@ function update(){
  if(keys.jump&&player.ground){player.vy=player.jump;player.ground=false}
  player.vy+=player.grav;player.x+=player.vx;player.y+=player.vy;
  player.ground=false;
- for(const p of platforms){if(hit(player,p)){if(player.vy>0&&player.y+player.height-player.vy<=p.y+2){player.y=p.y-player.height;player.vy=0;player.ground=true}}}
+ for(const p of platforms){
+  if(player.x+player.width>p.x&&player.x<p.x+p.width){
+   if(player.y+player.height>=p.y&&player.y+player.height<=p.y+p.height+player.vy+2&&player.vy>=0){
+    player.y=p.y-player.height;player.vy=0;player.ground=true;
+   }
+  }
+ }
  if(player.x<0)player.x=0;if(player.x+player.width>canvas.width)player.x=canvas.width-player.width;
  if(player.y>canvas.height){gameOver=true;finishGame()}
  for(const e of enemies){e.x+=e.vx;if(e.x<=0||e.x+e.width>=canvas.width)e.vx*=-1;
@@ -113,4 +118,4 @@ canvas.addEventListener('click',()=>{if(gameOver||won){totalScore=0;loadLevel(0)
 loadLevel(0);loop();
 </script>
 </body>
-    </html>
+</html>
