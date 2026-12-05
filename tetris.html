@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Тетрис — Трезвый Взгляд</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#1a1a2e;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;overflow:hidden;font-family:Arial,sans-serif;touch-action:none;color:#fff}
+#game{border:3px solid #444;background:#000}
+#hud{display:flex;justify-content:space-between;width:240px;margin-bottom:8px;font-size:14px;font-weight:bold;text-shadow:1px 1px 2px #000}
+#controls{display:flex;gap:10px;margin-top:12px}
+.btn{width:60px;height:60px;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.4);border-radius:12px;color:#fff;font-size:24px;display:flex;align-items:center;justify-content:center;user-select:none}
+.btn:active{background:rgba(255,255,255,.4)}
+#exitBtn{position:fixed;top:10px;right:15px;width:44px;height:44px;background:rgba(220,40,40,.85);border:2px solid #fff;border-radius:50%;color:#fff;font-size:22px;font-weight:bold;display:flex;align-items:center;justify-content:center;z-index:10}
+#exitBtn:active{background:rgba(255,60,60,1)}
+#title{font-size:18px;font-weight:bold;margin-bottom:8px;letter-spacing:1px}
+</style>
+</head>
+<body>
+<div id="title">🧱 ТЕТРИС</div>
+<div id="hud"><span>Очки: <b id="score">0</b></span><span>Линии: <b id="lines">0</b></span><span>Ур: <b id="lvl">1</b></span></div>
+<canvas id="game" width="240" height="480"></canvas>
+<div id="controls">
+<div class="btn" id="leftBtn">←</div>
+<div class="btn" id="rotateBtn">↻</div>
+<div class="btn" id="downBtn">↓</div>
+<div class="btn" id="rightBtn">→</div>
+<div class="btn" id="dropBtn">⤓</div>
+</div>
+<div id="exitBtn">✕</div>
+
+<script>
+const tg=window.Telegram.WebApp;tg.ready();tg.expand();tg.setHeaderColor('#1a1a2e');
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const COLS=10,ROWS=20,CELL=24;
+const COLORS=['#00f0f0','#f0f000','#a000f0','#00f000','#f00000','#0000f0','#f0a000'];
+const SHAPES=[
+ [[1,1,1,1]],
+ [[1,1],[1,1]],
+ [[0,1,0],[1,1,1]],
+ [[0,1,1],[1,1,0]],
+ [[1,1,0],[0,1,1]],
+ [[1,0,0],[1,1,1]],
+ [[0,0,1],[1,1,1]]
+];
+let board,score,lines,level,piece,px,py,pt,gameOver=false,dropTime=0,dropInterval=800,lastTime=0;
+
+function newBoard(){return Array.from({length:ROWS},()=>Array(COLS).fill(0))}
+function randomPiece(){const i=Math.floor(Math.random()*SHAPES.length);return{shape:SHAPES[i],color:i}}
+function rotate(m){const N=m.length,R=Array.from({length:N},()=>Array(N).fill(0));for(let y=0;y<N;y++)for(let x=0;x<N;x++)R[x][N-1-y]=m[y][x];return R}
+function collide(b,p,x,y){for(let r=0;r<p.shape.length;r++)for(let c=0;c<p.shape[r].length;c++){if(!p.shape[r][c])continue;const nx=x+c,ny=y+r;if(nx<0||nx>=COLS||ny>=ROWS)return true;if(ny>=0&&b[ny][nx])return true}return false}
+function merge(b,p,x,y){p.shape.forEach((row,r)=>row.forEach((v,c)=>{if(v&&y+r>=0)b[y+r][x+c]=p.color+1}))}
+function clearLines(){let cleared=0;for(let r=ROWS-1;r>=0;r--){if(board[r].every(v=>v)){board.splice(r,1);board.unshift(Array(COLS).fill(0));cleared++;r++}}if(cleared){const pts=[0,100,300,500,800][cleared]*level;score+=pts;lines+=cleared;level=Math.floor(lines/10)+1;dropInterval=Math.max(100,800-(level-1)*60);updateHud()}}
+function updateHud(){document.getElementById('score').textContent=score;document.getElementById('lines').textContent=lines;document.getElementById('lvl').textContent=level}
+function spawn(){piece=randomPiece();px=3;py=0;if(collide(board,piece,px,py)){gameOver=true;finishGame()}}
+function finishGame(){if(score>0&&tg.sendData)tg.sendData(JSON.stringify({score:score,game:'tetris'}))}
+
+function draw(){
+ ctx.fillStyle='#000';ctx.fillRect(0,0,canvas.width,canvas.height);
+ // сетка
+ ctx.strokeStyle='#111';for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++)ctx.strokeRect(c*CELL,r*CELL,CELL,CELL);
+ // доска
+ for(let r=0;r<ROWS;r++)for(let c=0;c<COLS;c++){if(board[r][c]){ctx.fillStyle=COLORS[board[r][c]-1];ctx.fillRect(c*CELL+1,r*CELL+1,CELL-2,CELL-2);ctx.strokeStyle='rgba(255,255,255,.3)';ctx.strokeRect(c*CELL+1,r*CELL+1,CELL-2,CELL-2)}}
+ // фигура
+ if(piece)piece.shape.forEach((row,r)=>row.forEach((v,c)=>{if(v){ctx.fillStyle=COLORS[piece.color];ctx.fillRect((px+c)*CELL+1,(py+r)*CELL+1,CELL-2,CELL-2);ctx.strokeStyle='rgba(255,255,255,.4)';ctx.strokeRect((px+c)*CELL+1,(py+r)*CELL+1,CELL-2,CELL-2)}}));
+ if(gameOver){ctx.fillStyle='rgba(0,0,0,.8)';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 28px Arial';ctx.fillText('ИГРА ОКОНЧЕНА',canvas.width/2,canvas.height/2-20);ctx.font='20px Arial';ctx.fillText('Очки: '+score,canvas.width/2,canvas.height/2+10);ctx.font='14px Arial';ctx.fillText('Нажмите для рестарта',canvas.width/2,canvas.height/2+40)}
+}
+
+function move(dx){if(!collide(board,piece,px+dx,py))px+=dx}
+function softDrop(){if(!collide(board,piece,px,py+1))py++;else{merge(board,piece,px,py);clearLines();spawn()}}
+function hardDrop(){while(!collide(board,piece,px,py+1))py++;merge(board,piece,px,py);clearLines();spawn()}
+function rotatePiece(){const r=rotate(piece.shape);const old=piece.shape;piece.shape=r;if(collide(board,piece,px,py)){piece.shape=old}}
+
+function loop(time){
+ if(!gameOver){const dt=time-lastTime;lastTime=time;dropTime+=dt;if(dropTime>dropInterval){softDrop();dropTime=0}}
+ draw();requestAnimationFrame(loop);
+}
+
+document.getElementById('leftBtn').addEventListener('touchstart',e=>{e.preventDefault();move(-1)});
+document.getElementById('rightBtn').addEventListener('touchstart',e=>{e.preventDefault();move(1)});
+document.getElementById('downBtn').addEventListener('touchstart',e=>{e.preventDefault();softDrop()});
+document.getElementById('rotateBtn').addEventListener('touchstart',e=>{e.preventDefault();rotatePiece()});
+document.getElementById('dropBtn').addEventListener('touchstart',e=>{e.preventDefault();hardDrop()});
+document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1);if(e.key==='ArrowDown')softDrop();if(e.key==='ArrowUp')rotatePiece();if(e.key===' ')hardDrop()});
+document.getElementById('exitBtn').addEventListener('click',()=>{finishGame();tg.close()});
+canvas.addEventListener('click',()=>{if(gameOver){board=newBoard();score=0;lines=0;level=1;dropInterval=800;gameOver=false;updateHud();spawn()}});
+
+board=newBoard();updateHud();spawn();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
