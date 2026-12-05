@@ -46,17 +46,17 @@ const LEVELS=[
 ];
 
 let level=0,totalScore=0,score=0,gameOver=false,won=false,coinsLeft=0;
-const player={x:50,y:510,w:40,h:40,vx:0,vy:0,speed:5,jump:-13,grav:0.6,ground:false};
+const player={x:50,y:500,w:40,h:40,vx:0,vy:0,speed:5,jump:-12,grav:0.5,ground:false};
 let platforms=[],enemies=[],coins=[];
 const keys={left:false,right:false,jump:false};
 
 function loadLevel(n){
  level=n;const L=LEVELS[n];
- platforms=L.platforms.map(p=>({x:p.x,y:p.y,width:p.w,height:p.h}));
- enemies=L.enemies.map(e=>({x:e.x,y:e.y,width:e.w,height:e.h,type:e.t,vx:e.vx}));
- coins=L.coins.map(c=>({x:c.x,y:c.y,width:20,height:20,collected:false}));
+ platforms=L.platforms.map(p=>({x:p.x,y:p.y,w:p.w,h:p.h}));
+ enemies=L.enemies.map(e=>({x:e.x,y:e.y,w:e.w,h:e.h,type:e.t,vx:e.vx}));
+ coins=L.coins.map(c=>({x:c.x,y:c.y,w:20,h:20,collected:false}));
  coinsLeft=coins.length;score=0;gameOver=false;won=false;
- player.x=50;player.y=510;player.vx=0;player.vy=0;player.ground=false;
+ player.x=50;player.y=500;player.vx=0;player.vy=0;player.ground=false;
 }
 
 function bind(id,k){const el=document.getElementById(id);el.addEventListener('touchstart',e=>{e.preventDefault();keys[k]=true});el.addEventListener('touchend',e=>{e.preventDefault();keys[k]=false})}
@@ -67,7 +67,7 @@ document.addEventListener('keyup',e=>{if(e.key==='ArrowLeft')keys.left=false;if(
 document.getElementById('exitBtn').addEventListener('click',()=>{finishGame();tg.close()});
 function finishGame(){const pts=totalScore+score;if(pts>0&&tg.sendData)tg.sendData(JSON.stringify({score:pts}))}
 
-function hit(a,b){return a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y}
+function rectsHit(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
 
 function drawRabbit(x,y,w,h){
  ctx.fillStyle='#9a9a9a';ctx.beginPath();ctx.arc(x+w/2,y+h/2,w/2,0,Math.PI*2);ctx.fill();
@@ -75,38 +75,82 @@ function drawRabbit(x,y,w,h){
  ctx.fillStyle='#000';ctx.fillRect(x+7,y+12,11,9);ctx.fillRect(x+22,y+12,11,9);ctx.fillRect(x+18,y+15,4,3);
  ctx.fillStyle='#ff69b4';ctx.beginPath();ctx.arc(x+w/2,y+24,3,0,Math.PI*2);ctx.fill();
 }
-function drawEnemy(e){ctx.fillStyle='#e03131';ctx.fillRect(e.x,e.y,e.width,e.height);ctx.fillStyle='#fff';ctx.font='9px Arial';ctx.textAlign='center';ctx.fillText(e.type,e.x+e.width/2,e.y+e.height+10)}
+function drawEnemy(e){ctx.fillStyle='#e03131';ctx.fillRect(e.x,e.y,e.w,e.h);ctx.fillStyle='#fff';ctx.font='9px Arial';ctx.textAlign='center';ctx.fillText(e.type,e.x+e.w/2,e.y+e.h+10)}
 function drawCoin(c){if(c.collected)return;ctx.fillStyle='#ffd700';ctx.beginPath();ctx.arc(c.x+10,c.y+10,10,0,Math.PI*2);ctx.fill();ctx.fillStyle='#7a5c00';ctx.font='12px Arial';ctx.textAlign='center';ctx.fillText('$',c.x+10,c.y+14)}
 
 function update(){
  if(gameOver||won)return;
- player.vx=(keys.left?-1:0)+(keys.right?1:0);player.vx*=player.speed;
+ // Движение
+ if(keys.left)player.vx=-player.speed;
+ else if(keys.right)player.vx=player.speed;
+ else player.vx=0;
  if(keys.jump&&player.ground){player.vy=player.jump;player.ground=false}
- player.vy+=player.grav;player.x+=player.vx;player.y+=player.vy;
+ player.vy+=player.grav;
+ if(player.vy>15)player.vy=15; // ограничение скорости падения
+
+ // Двигаем по X и проверяем стены
+ player.x+=player.vx;
+ if(player.x<0)player.x=0;
+ if(player.x+player.w>canvas.width)player.x=canvas.width-player.w;
+
+ // Двигаем по Y
+ player.y+=player.vy;
  player.ground=false;
- for(const p of platforms){
-  if(player.x+player.width>p.x&&player.x<p.x+p.width){
-   if(player.y+player.height>=p.y&&player.y+player.height<=p.y+p.height+player.vy+2&&player.vy>=0){
-    player.y=p.y-player.height;player.vy=0;player.ground=true;
+
+ // Столкновения с платформами (только при падении вниз)
+ if(player.vy>=0){
+  for(const p of platforms){
+   // Кролик в пределах платформы по X?
+   if(player.x+player.w>p.x && player.x<p.x+p.w){
+    // Низ кролика касается или проходит сквозь верх платформы?
+    if(player.y+player.h>=p.y && player.y+player.h-player.vy<=p.y+5){
+     player.y=p.y-player.h;
+     player.vy=0;
+     player.ground=true;
+    }
    }
   }
  }
- if(player.x<0)player.x=0;if(player.x+player.width>canvas.width)player.x=canvas.width-player.width;
- if(player.y>canvas.height){gameOver=true;finishGame()}
- for(const e of enemies){e.x+=e.vx;if(e.x<=0||e.x+e.width>=canvas.width)e.vx*=-1;
-  if(hit(player,e)){if(player.vy>0&&player.y+player.height<e.y+e.height){e.y=9999;player.vy=player.jump/2;score+=50}else{gameOver=true;finishGame()}}}
- for(const c of coins){if(!c.collected&&hit(player,c)){c.collected=true;score+=10;coinsLeft--}}
- if(coinsLeft===0){totalScore+=score;
-  if(level<LEVELS.length-1){loadLevel(level+1)}else{won=true;finishGame()}}
+
+ // Падение за экран
+ if(player.y>canvas.height+50){gameOver=true;finishGame()}
+
+ // Враги
+ for(const e of enemies){
+  e.x+=e.vx;
+  if(e.x<=0||e.x+e.w>=canvas.width)e.vx*=-1;
+  if(rectsHit(player,e)){
+   // Прыжок на врага сверху
+   if(player.vy>0 && player.y+player.h<e.y+e.h/2){
+    e.y=9999;
+    player.vy=player.jump/2;
+    score+=50;
+   }else{
+    gameOver=true;finishGame();
+   }
+  }
+ }
+
+ // Монеты
+ for(const c of coins){
+  if(!c.collected&&rectsHit(player,c)){c.collected=true;score+=10;coinsLeft--}
+ }
+
+ // Переход на следующий уровень
+ if(coinsLeft===0){
+  totalScore+=score;
+  if(level<LEVELS.length-1){loadLevel(level+1)}else{won=true;finishGame()}
+ }
+
  hud.innerHTML=`Уровень ${level+1}/3 · ${LEVELS[level].name}<br>Очки: ${totalScore+score}<br>Монеты: ${coinsLeft}`;
 }
 
 function draw(){
  const L=LEVELS[level],g=ctx.createLinearGradient(0,0,0,canvas.height);g.addColorStop(0,L.bg[0]);g.addColorStop(1,L.bg[1]);ctx.fillStyle=g;ctx.fillRect(0,0,canvas.width,canvas.height);
- ctx.fillStyle='#2e7d32';for(const p of platforms)ctx.fillRect(p.x,p.y,p.width,p.height);
+ ctx.fillStyle='#2e7d32';for(const p of platforms)ctx.fillRect(p.x,p.y,p.w,p.h);
  for(const c of coins)drawCoin(c);
  for(const e of enemies)if(e.y<canvas.height)drawEnemy(e);
- drawRabbit(player.x,player.y,player.width,player.height);
+ drawRabbit(player.x,player.y,player.w,player.h);
  if(gameOver||won){ctx.fillStyle='rgba(0,0,0,.75)';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#fff';ctx.textAlign='center';
   ctx.font='bold 30px Arial';ctx.fillText(won?'ПОБЕДА!':'ИГРА ОКОНЧЕНА',canvas.width/2,canvas.height/2-40);
   ctx.font='22px Arial';ctx.fillText('Очки: '+(totalScore+score),canvas.width/2,canvas.height/2);
