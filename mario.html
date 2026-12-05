@@ -3,38 +3,113 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>Трезвый Взгляд — Игры</title>
+<title>Кролик против манипуляторов</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-body{background:linear-gradient(135deg,#1a1a2e 0%,#2d1b4e 100%);min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:Arial,sans-serif;color:#fff;padding:20px}
-h1{font-size:22px;margin-bottom:8px;text-align:center}
-.sub{font-size:14px;opacity:.7;margin-bottom:40px;text-align:center}
-.games{display:flex;flex-direction:column;gap:20px;width:100%;max-width:320px}
-.game{background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.2);border-radius:16px;padding:24px;text-align:center;text-decoration:none;color:#fff;transition:all .2s}
-.game:active{background:rgba(255,255,255,.15);transform:scale(.97)}
-.game .icon{font-size:48px;margin-bottom:12px}
-.game .name{font-size:20px;font-weight:bold;margin-bottom:6px}
-.game .desc{font-size:13px;opacity:.7}
+body{background:#1a1a2e;display:flex;justify-content:center;align-items:center;height:100vh;overflow:hidden;font-family:Arial,sans-serif;touch-action:none}
+#gameCanvas{border:3px solid #333;max-width:100%;max-height:100vh}
+#controls{position:fixed;bottom:15px;left:0;right:0;display:flex;justify-content:space-between;padding:0 15px;pointer-events:none}
+.btn{width:70px;height:70px;background:rgba(255,255,255,.3);border:3px solid rgba(255,255,255,.5);border-radius:50%;font-size:28px;color:#fff;display:flex;align-items:center;justify-content:center;pointer-events:auto;user-select:none}
+.btn:active{background:rgba(255,255,255,.6)}
+#hud{position:fixed;top:10px;left:15px;color:#fff;font-size:16px;font-weight:bold;text-shadow:2px 2px 4px rgba(0,0,0,.7);line-height:1.4}
+#exitBtn{position:fixed;top:10px;right:15px;width:44px;height:44px;background:rgba(220,40,40,.85);border:2px solid #fff;border-radius:50%;color:#fff;font-size:22px;font-weight:bold;display:flex;align-items:center;justify-content:center;pointer-events:auto;user-select:none;z-index:10}
 </style>
 </head>
 <body>
-<h1>🐰 Трезвый Взгляд</h1>
-<div class="sub">Выберите игру</div>
-<div class="games">
-<a class="game" href="mario.html">
-<div class="icon">🎮</div>
-<div class="name">Марио-кролик</div>
-<div class="desc">Прыгай по платформам, дави манипуляторов</div>
-</a>
-<a class="game" href="tetris.html">
-<div class="icon">🧱</div>
-<div class="name">Тетрис</div>
-<div class="desc">Классика. Собирай линии, набирай очки</div>
-</a>
+<canvas id="gameCanvas" width="400" height="600"></canvas>
+<div id="hud">Уровень 1/3<br>Очки: 0<br>Монеты: 5</div>
+<div id="exitBtn">✕</div>
+<div id="controls">
+<div class="btn" id="leftBtn">←</div>
+<div class="btn" id="jumpBtn">↑</div>
+<div class="btn" id="rightBtn">→</div>
 </div>
 <script>
+const canvas=document.getElementById('gameCanvas'),ctx=canvas.getContext('2d'),hud=document.getElementById('hud');
 const tg=window.Telegram.WebApp;tg.ready();tg.expand();tg.setHeaderColor('#1a1a2e');
+const LEVELS=[
+{name:'Офис',bg:['#d8c9a3','#b09a6a'],
+ platforms:[{x:0,y:550,w:400,h:50},{x:80,y:450,w:110,h:18},{x:250,y:360,w:110,h:18},{x:40,y:270,w:110,h:18},{x:210,y:180,w:120,h:18},{x:60,y:100,w:90,h:18}],
+ enemies:[{x:120,y:420,w:30,h:30,t:'Газлайт',vx:1.6},{x:280,y:330,w:30,h:30,t:'Нарцисс',vx:-1.6},{x:90,y:240,w:30,h:30,t:'Токсик',vx:1.2}],
+ coins:[{x:120,y:410},{x:290,y:320},{x:80,y:230},{x:250,y:140},{x:95,y:60}]},
+{name:'Семейный ужин',bg:['#3a1f2b','#6b2d3f'],
+ platforms:[{x:0,y:550,w:400,h:50},{x:30,y:460,w:90,h:16},{x:170,y:400,w:90,h:16},{x:300,y:340,w:80,h:16},{x:120,y:270,w:90,h:16},{x:260,y:190,w:90,h:16},{x:60,y:120,w:80,h:16},{x:200,y:70,w:80,h:16}],
+ enemies:[{x:60,y:428,w:28,h:28,t:'Тёща',vx:2.2},{x:200,y:370,w:28,h:28,t:'Долг',vx:-2.2},{x:320,y:310,w:28,h:28,t:'Вина',vx:1.8},{x:150,y:240,w:28,h:28,t:'Сравнение',vx:-2},{x:290,y:160,w:28,h:28,t:'Молчание',vx:2.4}],
+ coins:[{x:65,y:425},{x:205,y:365},{x:330,y:305},{x:155,y:235},{x:295,y:155},{x:90,y:85},{x:230,y:35}]},
+{name:'Соцсети-ловушка',bg:['#2b1b4d','#5a2d82'],
+ platforms:[{x:0,y:550,w:400,h:50},{x:250,y:480,w:80,h:14},{x:100,y:420,w:80,h:14},{x:250,y:350,w:80,h:14},{x:100,y:280,w:80,h:14},{x:250,y:210,w:80,h:14},{x:100,y:140,w:80,h:14},{x:250,y:80,w:80,h:14},{x:120,y:30,w:80,h:14}],
+ enemies:[{x:270,y:450,w:26,h:26,t:'FOMO',vx:3},{x:120,y:390,w:26,h:26,t:'Лайки',vx:-3},{x:270,y:320,w:26,h:26,t:'Спам',vx:2.6},{x:120,y:250,w:26,h:26,t:'Тролль',vx:-2.8},{x:270,y:180,w:26,h:26,t:'Реклама',vx:3.2},{x:120,y:110,w:26,h:26,t:'Спам',vx:-2.6},{x:270,y:50,w:26,h:26,t:'Фишинг',vx:3}],
+ coins:[{x:280,y:445},{x:130,y:385},{x:280,y:315},{x:130,y:245},{x:280,y:175},{x:130,y:105},{x:280,y:45},{x:150,y:5},{x:200,y:520}]}
+];
+let level=0,totalScore=0,score=0,gameOver=false,won=false,coinsLeft=0;
+const player={x:50,y:500,w:40,h:40,vx:0,vy:0,speed:5,jump:-12,grav:0.5,ground:false};
+let platforms=[],enemies=[],coins=[];
+const keys={left:false,right:false,jump:false};
+function loadLevel(n){
+ level=n;const L=LEVELS[n];
+ platforms=L.platforms.map(p=>({x:p.x,y:p.y,w:p.w,h:p.h}));
+ enemies=L.enemies.map(e=>({x:e.x,y:e.y,w:e.w,h:e.h,type:e.t,vx:e.vx}));
+ coins=L.coins.map(c=>({x:c.x,y:c.y,w:20,h:20,collected:false}));
+ coinsLeft=coins.length;score=0;gameOver=false;won=false;
+ player.x=50;player.y=500;player.vx=0;player.vy=0;player.ground=false;
+}
+function bind(id,k){const el=document.getElementById(id);el.addEventListener('touchstart',e=>{e.preventDefault();keys[k]=true});el.addEventListener('touchend',e=>{e.preventDefault();keys[k]=false})}
+bind('leftBtn','left');bind('rightBtn','right');bind('jumpBtn','jump');
+document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')keys.left=true;if(e.key==='ArrowRight')keys.right=true;if(e.key==='ArrowUp')keys.jump=true});
+document.addEventListener('keyup',e=>{if(e.key==='ArrowLeft')keys.left=false;if(e.key==='ArrowRight')keys.right=false;if(e.key==='ArrowUp')keys.jump=false});
+document.getElementById('exitBtn').addEventListener('click',()=>{finishGame();tg.close()});
+function finishGame(){const pts=totalScore+score;if(pts>0&&tg.sendData)tg.sendData(JSON.stringify({score:pts}))}
+function rectsHit(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
+function drawRabbit(x,y,w,h){
+ ctx.fillStyle='#9a9a9a';ctx.beginPath();ctx.arc(x+w/2,y+h/2,w/2,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#7a7a7a';ctx.fillRect(x+8,y-12,8,16);ctx.fillRect(x+24,y-12,8,16);
+ ctx.fillStyle='#000';ctx.fillRect(x+7,y+12,11,9);ctx.fillRect(x+22,y+12,11,9);ctx.fillRect(x+18,y+15,4,3);
+ ctx.fillStyle='#ff69b4';ctx.beginPath();ctx.arc(x+w/2,y+24,3,0,Math.PI*2);ctx.fill();
+}
+function drawEnemy(e){ctx.fillStyle='#e03131';ctx.fillRect(e.x,e.y,e.w,e.h);ctx.fillStyle='#fff';ctx.font='9px Arial';ctx.textAlign='center';ctx.fillText(e.type,e.x+e.w/2,e.y+e.h+10)}
+function drawCoin(c){if(c.collected)return;ctx.fillStyle='#ffd700';ctx.beginPath();ctx.arc(c.x+10,c.y+10,10,0,Math.PI*2);ctx.fill();ctx.fillStyle='#7a5c00';ctx.font='12px Arial';ctx.textAlign='center';ctx.fillText('$',c.x+10,c.y+14)}
+function update(){
+ if(gameOver||won)return;
+ if(keys.left)player.vx=-player.speed;
+ else if(keys.right)player.vx=player.speed;
+ else player.vx=0;
+ if(keys.jump&&player.ground){player.vy=player.jump;player.ground=false}
+ player.vy+=player.grav;if(player.vy>15)player.vy=15;
+ player.x+=player.vx;
+ if(player.x<0)player.x=0;if(player.x+player.w>canvas.width)player.x=canvas.width-player.w;
+ player.y+=player.vy;player.ground=false;
+ if(player.vy>=0){
+  for(const p of platforms){
+   if(player.x+player.w>p.x&&player.x<p.x+p.w){
+    if(player.y+player.h>=p.y&&player.y+player.h-player.vy<=p.y+5){
+     player.y=p.y-player.h;player.vy=0;player.ground=true;
+    }
+   }
+  }
+ }
+ if(player.y>canvas.height+50){gameOver=true;finishGame()}
+ for(const e of enemies){e.x+=e.vx;if(e.x<=0||e.x+e.w>=canvas.width)e.vx*=-1;
+  if(rectsHit(player,e)){if(player.vy>0&&player.y+player.h<e.y+e.h/2){e.y=9999;player.vy=player.jump/2;score+=50}else{gameOver=true;finishGame()}}}
+ for(const c of coins){if(!c.collected&&rectsHit(player,c)){c.collected=true;score+=10;coinsLeft--}}
+ if(coinsLeft===0){totalScore+=score;if(level<LEVELS.length-1){loadLevel(level+1)}else{won=true;finishGame()}}
+ hud.innerHTML=`Уровень ${level+1}/3 · ${LEVELS[level].name}<br>Очки: ${totalScore+score}<br>Монеты: ${coinsLeft}`;
+}
+function draw(){
+ const L=LEVELS[level],g=ctx.createLinearGradient(0,0,0,canvas.height);g.addColorStop(0,L.bg[0]);g.addColorStop(1,L.bg[1]);ctx.fillStyle=g;ctx.fillRect(0,0,canvas.width,canvas.height);
+ ctx.fillStyle='#2e7d32';for(const p of platforms)ctx.fillRect(p.x,p.y,p.w,p.h);
+ for(const c of coins)drawCoin(c);
+ for(const e of enemies)if(e.y<canvas.height)drawEnemy(e);
+ drawRabbit(player.x,player.y,player.w,player.h);
+ if(gameOver||won){ctx.fillStyle='rgba(0,0,0,.75)';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#fff';ctx.textAlign='center';
+  ctx.font='bold 30px Arial';ctx.fillText(won?'ПОБЕДА!':'ИГРА ОКОНЧЕНА',canvas.width/2,canvas.height/2-40);
+  ctx.font='22px Arial';ctx.fillText('Очки: '+(totalScore+score),canvas.width/2,canvas.height/2);
+  ctx.font='16px Arial';ctx.fillText('Нажмите, чтобы начать заново',canvas.width/2,canvas.height/2+40);
+  ctx.fillText('✕ — выйти',canvas.width/2,canvas.height/2+70)}
+}
+function loop(){update();draw();requestAnimationFrame(loop)}
+canvas.addEventListener('click',()=>{if(gameOver||won){totalScore=0;loadLevel(0)}});
+loadLevel(0);loop();
 </script>
 </body>
 </html>
