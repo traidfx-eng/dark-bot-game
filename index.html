@@ -16,6 +16,12 @@ h1{font-size:22px;margin-bottom:8px;text-align:center}
 .game .icon{font-size:48px;margin-bottom:12px}
 .game .name{font-size:20px;font-weight:bold;margin-bottom:6px}
 .game .desc{font-size:13px;opacity:.7}
+.popup-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;z-index:1000}
+.popup{background:#2d1b4e;border:2px solid rgba(255,255,255,.3);border-radius:16px;padding:30px;max-width:280px;text-align:center}
+.popup h3{font-size:22px;margin-bottom:15px}
+.popup p{font-size:14px;opacity:.9;margin-bottom:20px;line-height:1.5}
+.popup button{background:#4CAF50;color:#fff;border:none;padding:12px 24px;border-radius:8px;font-size:16px;cursor:pointer;font-weight:bold}
+.popup button:active{background:#45a049}
 </style>
 </head>
 <body>
@@ -32,18 +38,43 @@ h1{font-size:22px;margin-bottom:8px;text-align:center}
 <div class="name">Тетрис</div>
 <div class="desc">Классика. Собирай линии, набирай очки</div>
 </div>
-<div class="game" onclick="startQuiz()">
+<div class="game" onclick="showQuizHint()">
 <div class="icon">🎯</div>
 <div class="name">Квиз</div>
 <div class="desc">Проверь знания психологии влияния</div>
 </div>
 </div>
+
+<div id="quizPopup" class="popup-overlay" style="display:none" onclick="closePopup(event)">
+<div class="popup">
+<h3>🎯 Квиз</h3>
+<p>Закройте это окно и нажмите кнопку <b>«🎮 Квиз»</b> в меню бота — квиз запустится прямо в чате.</p>
+<button onclick="closePopupBtn()">Понятно</button>
+</div>
+</div>
+
 <script>
-const tg=window.Telegram.WebApp;tg.ready();tg.expand();tg.setHeaderColor('#1a1a2e');
-function go(page){window.location.href=page;}
-function startQuiz(){
-  tg.sendData(JSON.stringify({action:'start_quiz'}));
-  setTimeout(()=>tg.close(), 300);
+const tg=window.Telegram.WebApp;
+tg.ready();
+tg.expand();
+tg.setHeaderColor('#1a1a2e');
+
+function go(page){
+  window.location.href=page;
+}
+
+function showQuizHint(){
+  document.getElementById('quizPopup').style.display='flex';
+}
+
+function closePopup(e){
+  if(e.target.id==='quizPopup'){
+    document.getElementById('quizPopup').style.display='none';
+  }
+}
+
+function closePopupBtn(){
+  document.getElementById('quizPopup').style.display='none';
 }
 </script>
 </body>
