@@ -11,7 +11,7 @@ body{background:linear-gradient(135deg,#1a1a2e 0%,#2d1b4e 100%);min-height:100vh
 h1{font-size:22px;margin-bottom:8px;text-align:center}
 .sub{font-size:14px;opacity:.7;margin-bottom:40px;text-align:center}
 .games{display:flex;flex-direction:column;gap:20px;width:100%;max-width:320px}
-.game{background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.2);border-radius:16px;padding:24px;text-align:center;text-decoration:none;color:#fff;transition:all .2s}
+.game{background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.2);border-radius:16px;padding:24px;text-align:center;color:#fff;transition:all .2s;cursor:pointer}
 .game:active{background:rgba(255,255,255,.15);transform:scale(.97)}
 .game .icon{font-size:48px;margin-bottom:12px}
 .game .name{font-size:20px;font-weight:bold;margin-bottom:6px}
@@ -22,19 +22,20 @@ h1{font-size:22px;margin-bottom:8px;text-align:center}
 <h1>🐰 Трезвый Взгляд</h1>
 <div class="sub">Выберите игру</div>
 <div class="games">
-<a class="game" href="mario.html">
+<div class="game" onclick="go('mario.html')">
 <div class="icon">🎮</div>
 <div class="name">Марио-кролик</div>
 <div class="desc">Прыгай по платформам, дави манипуляторов</div>
-</a>
-<a class="game" href="tetris.html">
+</div>
+<div class="game" onclick="go('tetris.html')">
 <div class="icon">🧱</div>
 <div class="name">Тетрис</div>
 <div class="desc">Классика. Собирай линии, набирай очки</div>
-</a>
+</div>
 </div>
 <script>
 const tg=window.Telegram.WebApp;tg.ready();tg.expand();tg.setHeaderColor('#1a1a2e');
+function go(page){window.location.href=page;}
 </script>
 </body>
 </html>
